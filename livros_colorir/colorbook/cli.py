@@ -50,8 +50,14 @@ def _construir_edicao(tema: dict, arquivo_tema: Path, pasta: Path, rotulo: str) 
     miniaturas = gerar_miniaturas(capa, espec)
     anuncio = gerar_anuncio(tema, paginas, espec, pasta)
     problemas = validar(tema, miolo, capa, espec)
+    from .desenhos import PENDENTES
+
+    pendentes = sorted(PENDENTES)
+    PENDENTES.clear()
 
     print(f"   ── Edição {rotulo} ({pasta.name}/) ──")
+    if pendentes:
+        print(f"   ⏳ {len(pendentes)} ilustração(ões) pendente(s): {', '.join(pendentes)}")
     print(f"   Miolo:   {miolo}  ({paginas} páginas)")
     print(f"   Capa:    {capa}  ({espec.largura_total:.3f} × {espec.altura_total:.3f} pol, "
           f"lombada {espec.lombada:.3f} pol)")
@@ -168,8 +174,11 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "pedidos-ilustracao":
         from .ilustracoes import gerar_pedidos
 
-        prontos = ({f.stem for f in a.pular_pasta.iterdir()}
-                   if a.pular_pasta and a.pular_pasta.is_dir() else set())
+        prontos: set[str] = set()
+        if a.pular_pasta and a.pular_pasta.is_dir():
+            prontos = {f.stem for f in a.pular_pasta.iterdir()}
+            if (a.pular_pasta / "atividades").is_dir():
+                prontos |= {f.stem for f in (a.pular_pasta / "atividades").iterdir()}
         print(f"Pedidos: {gerar_pedidos(a.tema, a.saida, prontos, a.lote)}")
     elif a.cmd == "importar-ilustracoes":
         from .ilustracoes import importar
