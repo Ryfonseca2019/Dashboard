@@ -49,12 +49,30 @@ def _desenhar(nome: str, caneta: Caneta) -> None:
         _, _, semente = nome.partition(":")
         mandala(caneta, semente=int(semente or 1), nivel=1)
         return
-    try:
-        DESENHOS[nome](caneta)
-    except KeyError as exc:
-        raise ValueError(
-            f"Desenho '{nome}' não existe. Disponíveis: {', '.join(sorted(DESENHOS))}"
-        ) from exc
+    if nome not in DESENHOS:
+        _pendente(nome, caneta)
+        return
+    DESENHOS[nome](caneta)
+
+
+# Desenhos pedidos por um tema que ainda não têm ilustração nem versão em código.
+# O construir avisa quais são; a página sai com um quadro provisório.
+PENDENTES: set[str] = set()
+
+
+def _pendente(nome: str, p: Caneta) -> None:
+    from .fonts import FONTE_NEGRITO
+
+    PENDENTES.add(nome)
+    if getattr(p, "silhueta", None):
+        return
+    p.retangulo(6, 6, 94, 94, raio=4, cheio=False, espessura=1.5)
+    p.linha(6, 6, 94, 94, espessura=1)
+    p.linha(94, 6, 6, 94, espessura=1)
+    p.c.setFillColorRGB(0.4, 0.4, 0.4)
+    p.c.setFont(FONTE_NEGRITO, max(8, p.s(5)))
+    p.c.drawCentredString(p.X(50), p.Y(48), "ILUSTRAÇÃO PENDENTE")
+    p.c.drawCentredString(p.X(50), p.Y(56), nome)
 
 
 def _rosto(p: Caneta, cx, cy, abertura=7, olho=1.8, sorriso=6, dy_boca=6):

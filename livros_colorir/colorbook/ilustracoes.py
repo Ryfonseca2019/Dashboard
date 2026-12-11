@@ -59,7 +59,7 @@ CENARIO_EN = {
 
 def _prompt(desenho: str, cena: str, perfil: Perfil, idade: str, pag: dict | None = None) -> str:
     pag = pag or {}
-    assunto = DESCRICOES_EN.get(desenho, desenho.replace("_", " "))
+    assunto = pag.get("descricao_en") or DESCRICOES_EN.get(desenho, desenho.replace("_", " "))
     extras = [ACESSORIO_EN.get(pag.get("acessorio"), ""), BRINQUEDO_EN.get(pag.get("brinquedo"), "")]
     assunto = " ".join([assunto, *[e for e in extras if e]])
     detalhe = ("very simple, few large areas, extra thick outlines"
@@ -106,9 +106,86 @@ def gerar_pedidos(arquivo_tema: Path, saida: Path, pular: set[str] | None = None
                                    if tema.get("cenarios") else "nenhum")
         linhas += [f"## {numero}. {pag['desenho']}.png — {pag.get('legenda', '')}", "",
                    "```", _prompt(pag["desenho"], cena, perfil, idade, pag), "```", ""]
+    linhas += _pedidos_capa_e_atividades(tema, idade, pular)
     destino = pasta / "pedidos_ilustracao.md"
     destino.write_text("\n".join(linhas), encoding="utf-8")
     return destino
+
+
+ESTILO_EN = ("Cute friendly style, very simple, few large areas, extra thick outlines. "
+             "Clean closed black outlines only, pure white background, no shading, no gray, "
+             "no text, no border.")
+EXTRAS_CENA = ["a butterfly", "a ball", "a flower pot", "a little bird", "a balloon",
+               "a small tree", "a snail", "a toy car"]
+ACESSORIOS_DIF = ["a bow on its head", "a party hat", "a crown", "a scarf"]
+
+
+def _descricao(nome: str, tema: dict) -> str:
+    for pag in tema["paginas"]:
+        if pag.get("desenho") == nome and pag.get("descricao_en"):
+            return pag["descricao_en"]
+    return DESCRICOES_EN.get(nome, nome.replace("_", " "))
+
+
+def _pedidos_capa_e_atividades(tema: dict, idade: str, pular: set[str]) -> list[str]:
+    import random
+
+    linhas: list[str] = []
+    # Capa: os personagens principais do livro numa cena colorida, céu livre em cima.
+    if "capa" not in pular and not tema.get("capa", {}).get("arte"):
+        nomes = [p["desenho"] for p in tema["paginas"]
+                 if p.get("tipo", "desenho") == "desenho"][:7]
+        personagens = ", ".join(_descricao(n, tema).split(",")[0] for n in nomes)
+        linhas += ["# Capa", "", "## capa.png (salve em temas/capas/ e me envie)", "", "```",
+                   f"Children's coloring book COVER illustration, full color, for ages {idade}. "
+                   f"A happy scene with these cute characters together: {personagens}. "
+                   "Same style as simple coloring book pages: thick clean black outlines, flat "
+                   "bright cheerful colors, no gradients, cute kawaii faces with big shiny eyes. "
+                   "IMPORTANT: leave the TOP 40% of the image as open light-blue sky with only a "
+                   "few small clouds (empty space for the title), and put all the characters in "
+                   "the bottom 60%. NO text, no letters, no numbers, no logo, no border. "
+                   "Portrait orientation, 3:4 aspect ratio, highest resolution possible.",
+                   "```", ""]
+    # Atividades: diferenças em 2 passos e personagens dos labirintos.
+    rnd = random.Random(tema.get("id", "tema"))
+    for pag in tema["paginas"]:
+        if pag.get("tipo") == "diferencas":
+            nome = pag["desenho"]
+            extras = rnd.sample(EXTRAS_CENA, 3)
+            acessorio = rnd.choice(ACESSORIOS_DIF)
+            tem_a, tem_b = f"dif_{nome}_a" in pular, f"dif_{nome}_b" in pular
+            if tem_a and tem_b:
+                continue
+            linhas += [f"# Diferenças: {nome}", ""]
+            if not tem_a:
+                linhas += [f"## dif_{nome}_a.png (passo 1)", "", "```",
+                           f"Children's coloring book scene for ages {idade}: "
+                           f"{_descricao(nome, tema)}, with {extras[0]}, {extras[1]} and "
+                           f"{extras[2]}. {ESTILO_EN} Landscape orientation, 4:3 aspect ratio.",
+                           "```", ""]
+                passo2 = (f"Now create the EXACT same image, identical in every detail and "
+                          f"position, with exactly 3 differences: 1) remove {extras[0]}, "
+                          f"2) remove {extras[1]}, 3) give the main character {acessorio}.")
+            else:
+                # A cena A já existe (talvez com outros elementos): mudanças genéricas.
+                passo2 = ("Now create the EXACT same image, identical in every detail and "
+                          "position, with exactly 3 differences: remove one small object, remove "
+                          "another small object, and add a small accessory to the main "
+                          "character. Tell me which 3 changes you made.")
+            linhas += [f"## dif_{nome}_b.png (passo 2, NA MESMA CONVERSA da cena A)", "", "```",
+                       passo2 + " Keep everything else exactly the same, same style, same "
+                       "framing.", "```", ""]
+        if pag.get("tipo") == "labirinto":
+            for ponta in ("inicio", "fim"):
+                nome = pag.get(ponta)
+                if not nome or f"lab_{nome}" in pular or f"lab_{nome}" in "".join(linhas):
+                    continue
+                linhas += [f"## lab_{nome}.png (personagem do labirinto)", "", "```",
+                           f"Children's coloring book character for ages {idade}: "
+                           f"{_descricao(nome, tema).split(',')[0]}, full body. Single character "
+                           f"only, centered, NO background, NO ground, no scenery. {ESTILO_EN} "
+                           "Square 1:1.", "```", ""]
+    return linhas
 
 
 def limpar_imagem(entrada: Path, saida: Path, perfil: Perfil) -> dict:
